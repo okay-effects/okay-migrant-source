@@ -38,15 +38,16 @@ import scala.jdk.CollectionConverters.*
     val ctx = browser.newContext(Browser.NewContextOptions().setViewportSize(390, 844))
     ctx.route("**/beacon.min.js", r => r.fulfill(com.microsoft.playwright.Route.FulfillOptions().setStatus(200)
       .setContentType("text/javascript").setBody("")))
-    val p = ctx.newPage()
-    p.setDefaultTimeout(600000)
+    var p = ctx.newPage()
     var right = 0
     var times = Vector.empty[Double]
     for lang <- Vector("en", "pl", "ru", "uk") do
+      // a tab a language: the model kept by the browser's cache between them
+      p.close(); p = ctx.newPage(); p.setDefaultTimeout(600000)
       p.navigate(s"$url#/$lang")
       p.waitForSelector("input")
-      val names = p.locator("button").allTextContents().asScala.toVector.map(_.trim).take(order.size)
-      val ask = p.locator("button").allTextContents().asScala.toVector.map(_.trim).last
+      val names = p.locator("#app button").allTextContents().asScala.toVector.map(_.trim).take(order.size)
+      val ask = p.locator("#app button").allTextContents().asScala.toVector.map(_.trim).last
       for (meant, l, text) <- questions if l == lang do
         p.waitForSelector("input")
         p.fill("input", text)
@@ -56,10 +57,11 @@ import scala.jdk.CollectionConverters.*
           "pl" -> "Twoje pytanie dotyczy chyba tego", "ru" -> "Ваш вопрос, похоже, об этом",
           "uk" -> "Ваше питання, схоже, про це")(lang))
         times :+= (System.nanoTime() - t0) / 1e9
-        val first = p.locator("button").first().textContent().trim
+        val first = p.locator("#app button").first().textContent().trim
         val read = names.indexOf(first) match { case -1 => first; case i => order(i) }
         if read == meant then right += 1 else println(s"  [$lang] $text → $read ($meant)")
-        p.locator("button").last().click() // the whole list again
+        println(f"  $lang ${times.size}%2d: ${times.last}%.1f s")
+        p.locator("#app button").last().click() // the whole list again
     println(f"the page read $right of ${questions.size} right; the first reading ${times.head}%.1f s, then a median " +
       f"${times.drop(1).sorted.apply(times.size / 2)}%.2f s")
   finally

@@ -110,9 +110,10 @@ object AreaReaderInPage:
     yield ()
 
   private var loaded: Option[Future[OnQwen]] = None
-  def on(lang: String): Future[OnQwen] = loaded.getOrElse {
-    val scripts = Vector("common", "latin-en") ++
-      (if lang == "pl" then Vector("latin-rest") else if lang == "en" then Vector() else Vector("cyrillic"))
+  def on(): Future[OnQwen] = loaded.getOrElse {
+    // every language's blocks of the embedding: the model is loaded once, and a person may change the page's
+    // language after it (loaded for English alone, a Polish question waited for ever)
+    val scripts = Vector("common", "latin-en", "latin-rest", "cyrillic")
     watch.ready = false
     val made = for
       // the adapter first: without it nothing else is worth fetching (a page with no `reader/` says so at once)
@@ -144,10 +145,10 @@ object AreaReaderInPage:
     handle(p, Handler.general[AreaModel, Rest, A, A](pure)(
       [X] => (op: AreaModel[X], k: X => A ! Rest) => op match
         case AreaModel.Here() => k(present)
-        case AreaModel.Progress(lang) =>
-          if loaded.isEmpty then on(lang)
+        case AreaModel.Progress(_) =>
+          if loaded.isEmpty then on()
           Async.fromFuture[Option[Loading], Rest](watch.next()).flatMap(k)
-        case AreaModel.Read(question, lang) =>
-          val read = on(lang).flatMap(q => Read.future(AreaReader.read[Async + Read](question), q.handler))
+        case AreaModel.Read(question, _) =>
+          val read = on().flatMap(q => Read.future(AreaReader.read[Async + Read](question), q.handler))
             .map(Right(_)).recover { case e => Left(Option(e.getMessage).getOrElse(e.toString).take(200)) }
           Async.fromFuture[Either[String, AreaReader.Reading], Rest](read).flatMap(k)))
