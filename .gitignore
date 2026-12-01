@@ -2,3 +2,4 @@ target/
 .bsp/
 runs/
 .scala-build/
+app/web/reader/reader.adapter.safetensors

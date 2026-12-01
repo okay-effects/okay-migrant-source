@@ -16,6 +16,7 @@ import scala.scalajs.js
  * a new entry of the browser's history, so a link to it can be sent and Back goes to the screen before */
 object InTheBrowser:
   type Browser[X] = (Async + Ui + Address)[X]
+  type Reading[X] = (AreaModel + Async + Ui + Address)[X]
 
   val skin: Skin = Skin.calm(accent = "#1f5fbf", deep = "#12366e")
 
@@ -68,7 +69,8 @@ object InTheBrowser:
     val now = new js.Date()
     val today = now.getFullYear().toInt * 10000 + (now.getMonth().toInt + 1) * 100 + now.getDate().toInt
     def start() =
-      val running = Async.start(Laminar.run(root, skin)(InThePage.address(Assistant.main[Browser](today))))
+      val running = Async.start(Laminar.run(root, skin)(InThePage.address(
+        AreaReaderInPage.handler(Assistant.main[Reading](today)))))
       running.future.failed.foreach { case _: Cancelled => (); case e => dom.console.error(e.toString) }
       running
     Share.install()

@@ -86,6 +86,44 @@ object Assistant:
         Button(w("Ще раз", "Ещё раз", "Jeszcze raz", "Again"), Style.Primary)(Vector.empty[String]))*)))
 
   /** a menu at its address: the address said, then the menu — unless the address opened already chose */
+
+  /**
+   * THE AREA (SPRINT 8): opened by the address, or chosen from the list — and where the page has a taught reader, a
+   * question in one's own words beside the list: the reader reads it (loaded once, each step shown) and offers its
+   * area first and its runner-up second, the whole list a press away. The person always chooses: a small model's
+   * reading is a suggestion, never the answer.
+   */
+  private def areaChosen[R[_]: Has[Ui]: Has[Address]: Has[AreaModel]](language: String, opened: Option[Area],
+      title: String, all: Vector[Area]): Area ! R =
+    import okay.business.model.{Button, Field, Form, Part, Screen}
+    val m = ReaderWords(language)
+    def byId(id: String) = all.find(_.id == id)
+    def listed: Area ! R = AreaModel.here[R].flatMap { here =>
+      if !here then menu[Area, R](title, all.map(a => a.name.in(language) -> a)*)
+      else
+        val f = Form(Tuple1(Field.text(m.field)))
+        show(Screen[Either[String, Area]](title)(f)((all.map(a => Button(a.name.in(language))(Right(a))) :+
+          Button.submit(m.ask, f)(q => Left(q._1)))*)).flatMap {
+          case Right(a) => pure(a)
+          case Left(q) if q.trim.isEmpty => listed
+          case Left(q) => asked(q) } }
+    def loading: Unit ! R = AreaModel.progress[R](language).flatMap {
+      case None => pure(())
+      case Some(l) => working[R](title)(Part.text(m.loadingModel), Part.text(m.loadingStep(l))).flatMap(_ => loading) }
+    def asked(q: String): Area ! R =
+      working[R](title)(Part.text(m.loadingModel)).flatMap(_ => loading)
+        .flatMap(_ => working[R](title)(Part.text(m.readingNow)))
+        .flatMap(_ => AreaModel.read[R](q, language)).flatMap {
+          case Left(why) =>
+            show(Screen[Option[Area]](title)(Part.warning(m.failed(why)))(
+              (all.map(a => Button(a.name.in(language))(Option(a))) :+ Button(m.all)(None))*))
+              .flatMap(_.fold(listed)(pure(_)))
+          case Right(r) =>
+            val offered = (Vector(r.area) ++ r.second.toVector).flatMap(byId)
+            show(Screen[Option[Area]](m.found)(Part.text(q), Part.info(m.check))(
+              (offered.map(a => Button(a.name.in(language))(Option(a))) :+ Button(m.all)(None))*))
+              .flatMap(_.fold(listed)(pure(_))) }
+    opened.fold(nowAt[R](List(language)).andThen(listed))(pure(_))
   private def chosen[A, R[_]: Has[Ui]: Has[Address]](at: Vector[String], opened: Option[A], title: String,
       options: (String, A)*): A ! R =
     opened.fold(nowAt[R](at.toList).andThen(menu[A, R](title, options*)))(pure(_))
@@ -93,10 +131,10 @@ object Assistant:
   /** the page, for ever: a language, a situation, its conversation, an answer, and again. Every screen has its
    * address — the language, the area, the topic, the answers given — and the page opened at an address goes
    * straight to its screen */
-  def main[R[_]: Has[Ui]: Has[Address]](today: Int): Unit ! R =
+  def main[R[_]: Has[Ui]: Has[Address]: Has[AreaModel]](today: Int): Unit ! R =
     whereOpened[R].flatMap(path => from[R](today, path.toVector))
 
-  private def from[R[_]: Has[Ui]: Has[Address]](today: Int, path: Vector[String]): Unit ! R =
+  private def from[R[_]: Has[Ui]: Has[Address]: Has[AreaModel]](today: Int, path: Vector[String]): Unit ! R =
     // a topic's name by its address after the language: the area's id, and the topic's words when the area has many
     def named(language: String)(see: Vector[String]): Option[String] =
       areas(today).find(a => see.headOption.contains(a.id)).flatMap(a =>
@@ -109,7 +147,7 @@ object Assistant:
       val what = words(language)("Що вас цікавить?", "Что вас интересует?", "Co Cię interesuje?",
         "What do you want to know?")
       val area = rest.headOption.flatMap(id => all.find(_.id == id))
-      chosen[Area, R](Vector(language), area, what, all.map(a => a.name.in(language) -> a)*).flatMap { area =>
+      areaChosen[R](language, area, what, all).flatMap { area =>
         val more = if rest.headOption.contains(area.id) then rest.drop(1) else Vector.empty
         val (topic, answers) =
           if area.topics.size == 1 then (Some(area.topics.head), more)

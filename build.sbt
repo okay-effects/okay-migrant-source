@@ -42,11 +42,19 @@ lazy val core = crossProject(JVMPlatform, JSPlatform).crossType(CrossType.Full).
   .jvmSettings(libraryDependencies ++= Seq("io.github.okay-effects" %% "okay-study-teacher" % study, munit.value),
     Test / fork := true, Test / baseDirectory := (ThisBuild / baseDirectory).value)
 
+/** THE TAUGHT READER (SPRINT 8): a question in one's own words read into an area by a small model, a program over
+ * okay-llm's `Read` — the words okay-teach taught it with (its examples/migrant.json); the JVM (tests) and the page */
+lazy val reader = crossProject(JVMPlatform, JSPlatform).crossType(CrossType.Pure).in(file("reader"))
+  .settings(name := "okay-migrant-reader", publish / skip := true,
+    libraryDependencies ++= Seq("io.github.okay-effects" %%% "okay-llm-read" % "0.1.0", munit.value))
+
 /** the page's program (okay-ui), played by a script on the JVM and run by the Laminar face in the browser */
-lazy val app = crossProject(JVMPlatform, JSPlatform).crossType(CrossType.Pure).in(file("app")).dependsOn(core)
+lazy val app = crossProject(JVMPlatform, JSPlatform).crossType(CrossType.Pure).in(file("app")).dependsOn(core, reader)
   .settings(name := "okay-migrant-app", publish / skip := true,
     libraryDependencies ++= Seq("io.github.okay-effects" %%% "okay-ui" % "0.1.0", munit.value))
   .jsSettings(
+    // the reader model in the page: okay-llm's loader and devices (WebGPU, WebGL2)
+    libraryDependencies += "io.github.okay-effects" %%% "okay-llm-qwen-browser" % "0.1.0",
     Compile / unmanagedSourceDirectories += (ThisBuild / baseDirectory).value / "app" / "src" / "main" / "scala-js",
     scalaJSUseMainModuleInitializer := true,
     Compile / mainClass := Some("okay.migrant.app.InTheBrowser"),
@@ -62,6 +70,22 @@ lazy val appWeb = Def.task {
   IO.delete(out)
   IO.copyFile(base / "app" / "web" / "index.html", out / "index.html")
   IO.copyFile(from, out / "main.js")
+  // the taught reader's adapter (SPRINT 8), never committed: beside the page only when one is pinned by its sha256
+  // in app/web/reader/adapter.sha256 ("none": the page has no reader and offers no field)
+  val reader = base / "app" / "web" / "reader"
+  val pinned = IO.read(reader / "adapter.sha256").trim
+  val adapterFile = reader / "reader.adapter.safetensors"
+  def sha256(f: File): String = java.security.MessageDigest.getInstance("SHA-256").digest(IO.readBytes(f))
+    .map(b => f"${b & 0xff}%02x").mkString
+  if (pinned == "none") { if (adapterFile.exists) sys.error("web: an adapter is in app/web/reader but none is pinned") }
+  else if (!adapterFile.exists) sys.error(s"web: the pinned adapter $pinned is missing from app/web/reader")
+  else if (sha256(adapterFile) != pinned) sys.error("web: app/web/reader holds another adapter than the pinned one")
+  else {
+    IO.copyFile(adapterFile, out / "reader" / "reader.adapter.safetensors")
+    // the page told it has a reader by the page itself (no request for a file that may not be there)
+    IO.write(out / "index.html", IO.read(out / "index.html")
+      .replace("</head>", s"""<meta name="okay-reader" content="$pinned">\n</head>"""))
+  }
   out
 }
 
@@ -106,5 +130,5 @@ lazy val appPublishSite = Def.taskDyn {
   }
 }
 
-lazy val root = (project in file(".")).aggregate(core.jvm, core.js, app.jvm, app.js)
+lazy val root = (project in file(".")).aggregate(core.jvm, core.js, reader.jvm, reader.js, app.jvm, app.js)
   .settings(publish / skip := true, web := appWeb.value, publishSite := appPublishSite.value)
