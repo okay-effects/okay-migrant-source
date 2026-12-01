@@ -38,3 +38,10 @@ Done 2026-11-20 (specs §10): the arrival guide — steps by case, the teacher's
    (27, 36), the fees (24–26). As facts with their sources, a situation "what else should I know".
 7. **The first book's lesson again** — it was written to the teacher without each page's first line; study it
    again with the whole lesson and compare the model.
+
+8. **A question in one's own words, to its area** (okay-teach SPRINT T27) — on "What do you want to know?", beside
+   the six areas, a field: the taught reader (Qwen3-0.6B + okay-teach's adapter, okay-tax's way: in the page, WebGPU,
+   the adapter pinned by sha256, never committed) reads the question into an area and opens it; no GPU, or in
+   doubt: the list, as now. The domain and 48 sealed questions written by hand: okay-teach `examples/migrant.json`,
+   `examples/migrant.sealed.tsv`; the reader's words must be the spec's word for word (system; a line
+   "area: <shown>"). Done when: the lesson passes its gate on the 48, and the page reads them as measured.
