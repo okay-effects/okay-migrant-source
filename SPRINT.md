@@ -39,7 +39,7 @@ Done 2026-11-20 (specs §10): the arrival guide — steps by case, the teacher's
 7. **The first book's lesson again** — it was written to the teacher without each page's first line; study it
    again with the whole lesson and compare the model.
 
-8. **A question in one's own words, to its area** — DONE 2026-12-02 but not published (waits for the owner's OK): the lesson released 47 of 48 (words 33, untaught 12), the page reads 47 of 48 in Chromium on WebGPU, the first reading 12 s with the model's load, then 0.3 s. Was: (okay-teach SPRINT T27) — on "What do you want to know?", beside
+8. **A question in one's own words, to its area** — DONE and PUBLISHED 2026-12-02 with the owner's OK (live adapter sha256 5577db0d… = the pin): the lesson released 47 of 48 (words 33, untaught 12), the page reads 47 of 48 in Chromium on WebGPU, the first reading 12 s with the model's load, then 0.3 s. Was: (okay-teach SPRINT T27) — on "What do you want to know?", beside
    the six areas, a field: the taught reader (Qwen3-0.6B + okay-teach's adapter, okay-tax's way: in the page, WebGPU,
    the adapter pinned by sha256, never committed) reads the question into an area and opens it; no GPU, or in
    doubt: the list, as now. The domain and 48 sealed questions written by hand: okay-teach `examples/migrant.json`,
